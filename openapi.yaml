@@ -1,0 +1,71 @@
+openapi: 3.1.0
+info:
+  title: CLUTCH.GG API
+  version: 1.0.0
+  description: Internal API contract for CLUTCH.GG v2.0. The full endpoint catalog is expanded by each implementation stage.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development only
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      operationId: healthLiveness
+      responses:
+        '200':
+          description: API process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    const: ok
+                  service:
+                    const: clutch-api
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe
+      operationId: healthReadiness
+      responses:
+        '200':
+          description: Required infrastructure dependencies are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                properties:
+                  status:
+                    const: ok
+                  checks:
+                    type: object
+                    additionalProperties:
+                      type: string
+                      enum: [ok, failed]
+        '503':
+          description: One or more required dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  schemas:
+    ApiError:
+      type: object
+      required: [status, code, message, requestId]
+      properties:
+        status:
+          type: integer
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        requestId:
+          type: string

@@ -1,0 +1,269 @@
+// CLUTCH.GG — схема MySQL 8.4 LTS (ТЗ п. 2.1: MySQL 8.4 + Prisma 7).
+// Доменные агрегаты (составы матча, вето, чат, санкции) хранятся в JSON-колонках,
+// сущности верхнего уровня — обычные таблицы с индексами и уникальными ключами.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../server/src/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id            String   @id
+  telegramId    String?  @unique
+  nickname      String   @unique
+  username      String?
+  cfProfileId   String?  @unique
+  elo5          Int      @default(800)
+  elo1          Int      @default(800)
+  bestElo5      Int      @default(800)
+  bestElo1      Int      @default(800)
+  role          String   @default("PLAYER")
+  createdAt     BigInt
+  lastSeenAt    BigInt
+  isBot         Boolean  @default(false)
+  stats         Json
+  cooldownUntil BigInt   @default(0)
+  acceptMisses  Json
+  karma         Json
+
+  @@index([role])
+  @@index([lastSeenAt])
+  @@map("users")
+}
+
+model Session {
+  id        String @id
+  tokenHash String @unique
+  userId    String
+  createdAt BigInt
+  expiresAt BigInt
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model LoginLink {
+  id        String  @id
+  code      String
+  status    String  @default("pending")
+  createdAt BigInt
+  expiresAt BigInt
+  userId    String?
+
+  @@index([expiresAt])
+  @@map("login_links")
+}
+
+model QueueEntry {
+  id       String  @id
+  mode     String
+  userIds  Json
+  joinedAt BigInt
+  priority Boolean @default(false)
+
+  @@index([mode])
+  @@map("queue_entries")
+}
+
+model Match {
+  id              String  @id
+  mode            String
+  phase           String
+  createdAt       BigInt
+  phaseStartedAt  BigInt
+  phaseEndsAt     BigInt?
+  players         Json
+  maps            Json
+  bans            Json
+  pickedMap       String?
+  hostUserId      String
+  hostAttempt     Int     @default(0)
+  roomCode        String?
+  roomCodeHistory Json
+  submissions     Json
+  outcome         Json?
+  chat            Json
+  watchdogWarned  Boolean @default(false)
+  cancelReason    String?
+  adminNote       String?
+  parties         Json
+  botPlan         Json?
+
+  @@index([phase])
+  @@index([phaseStartedAt])
+  @@map("matches")
+}
+
+model BotMessage {
+  id         String  @id
+  userId     String
+  telegramId String?
+  kind       String
+  text       String  @db.Text
+  buttons    Json
+  createdAt  BigInt
+  pressed    Boolean @default(false)
+
+  @@index([userId, createdAt])
+  @@map("bot_messages")
+}
+
+model FriendRequest {
+  id         String  @id
+  fromUserId String
+  toUserId   String
+  status     String  @default("PENDING")
+  createdAt  BigInt
+  decidedAt  BigInt?
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, status])
+  @@map("friend_requests")
+}
+
+model Friendship {
+  id        String @id
+  aId       String
+  bId       String
+  createdAt BigInt
+
+  @@unique([aId, bId])
+  @@index([bId])
+  @@map("friendships")
+}
+
+model DirectMessage {
+  id         String  @id
+  fromUserId String
+  toUserId   String
+  text       String  @db.Text
+  createdAt  BigInt
+  readAt     BigInt?
+
+  @@index([fromUserId, toUserId, createdAt])
+  @@index([toUserId, readAt])
+  @@map("direct_messages")
+}
+
+model KarmaRating {
+  id        String @id
+  matchId   String
+  raterId   String
+  targetId  String
+  value     Int
+  createdAt BigInt
+
+  @@unique([matchId, raterId, targetId])
+  @@index([targetId, createdAt])
+  @@index([raterId, targetId, createdAt])
+  @@map("karma_ratings")
+}
+
+model Upload {
+  id         String  @id
+  userId     String
+  matchId    String?
+  kind       String
+  filename   String
+  storedName String  @unique
+  mime       String
+  size       Int
+  sha256     String
+  phash      String
+  createdAt  BigInt
+  deletedAt  BigInt?
+
+  @@index([sha256])
+  @@index([phash])
+  @@index([matchId])
+  @@index([deletedAt])
+  @@map("uploads")
+}
+
+model Tournament {
+  id          String  @id
+  title       String
+  mode        String
+  format      String  @default("ROUND_ROBIN")
+  capacity    Int
+  prizeAmount Int     @default(0)
+  prizeType   String  @default("NONE")
+  prizeText   String  @db.Text
+  status      String  @default("DRAFT")
+  startsAt    BigInt
+  createdBy   String
+  createdAt   BigInt
+  finishedAt  BigInt?
+
+  @@index([status, startsAt])
+  @@map("tournaments")
+}
+
+model TournamentEntry {
+  id           String  @id
+  tournamentId String
+  userId       String
+  nickname     String
+  status       String  @default("CONFIRMED")
+  registeredAt BigInt
+  place        Int?
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId, registeredAt])
+  @@map("tournament_entries")
+}
+
+model TournamentMatch {
+  id           String  @id
+  tournamentId String
+  round        Int
+  position     Int
+  aUserId      String?
+  bUserId      String?
+  scoreA       Int?
+  scoreB       Int?
+  status       String  @default("SCHEDULED")
+  reportedBy   String?
+  reportedAt   BigInt?
+
+  @@unique([tournamentId, round, position])
+  @@index([tournamentId, status])
+  @@map("tournament_matches")
+}
+
+model Sanction {
+  id        String  @id
+  userId    String
+  level     String
+  reason    String  @db.Text
+  issuedBy  String
+  startsAt  BigInt
+  expiresAt BigInt?
+  status    String  @default("ACTIVE")
+  liftedBy  String?
+
+  @@index([userId, status])
+  @@map("sanctions")
+}
+
+model AuditLogEntry {
+  id         String @id
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  reason     String @db.Text
+  meta       Json
+  createdAt  BigInt
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_log")
+}
