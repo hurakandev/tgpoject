@@ -1,0 +1,39 @@
+{
+  "name": "clutch-gg",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "tsx watch server/src/index.ts",
+    "dev:all": "node scripts/dev.mjs",
+    "build": "tsc --noEmit && vite build",
+    "check:api": "tsc -p server/tsconfig.json",
+    "test": "node --import tsx --test server/test/*.test.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "start": "tsx server/src/index.ts",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "mariadb": "^3.5.5",
+    "prisma": "^7.10.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

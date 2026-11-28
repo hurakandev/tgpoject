@@ -1,0 +1,40 @@
+# CLUTCH.GG — локальная инфраструктура (ТЗ п. 2.1: MySQL 8.4 LTS, Redis 7+)
+# Запуск: docker compose up -d   затем: npm run db:migrate
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: clutch-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: clutch_root
+      MYSQL_DATABASE: clutch
+      MYSQL_USER: clutch
+      MYSQL_PASSWORD: clutch
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-authentication-plugin=caching_sha2_password
+    ports:
+      - '3306:3306'
+    volumes:
+      - clutch-mysql:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uclutch', '-pclutch']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: clutch-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - clutch-redis:/data
+
+volumes:
+  clutch-mysql:
+  clutch-redis:
